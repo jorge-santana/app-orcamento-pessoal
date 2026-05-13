@@ -1,0 +1,178 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { getBudgets, upsertBudget } from '@/lib/actions/budgets'
+import { getCategories } from '@/lib/actions/transactions'
+import { Card } from '@/components/ui/card'
+import { Button, Input } from '@/components/ui/base'
+import { Target, AlertCircle, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react'
+import { formatCurrency } from '@/lib/utils'
+import { motion } from 'framer-motion'
+
+export default function BudgetsPage() {
+  const [budgets, setBudgets] = useState<any[]>([])
+  const [categories, setCategories] = useState<any[]>([])
+  const [month, setMonth] = useState(new Date().getMonth() + 1)
+  const [year, setYear] = useState(new Date().getFullYear())
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    fetchData()
+  }, [month, year])
+
+  async function fetchData() {
+    setLoading(true)
+    const [b, c] = await Promise.all([
+      getBudgets(month, year),
+      getCategories()
+    ])
+    setBudgets(b || [])
+    setCategories(c?.filter(cat => cat.type === 'expense') || [])
+    setLoading(false)
+  }
+
+  function nextMonth() {
+    if (month === 12) {
+      setMonth(1)
+      setYear(year + 1)
+    } else {
+      setMonth(month + 1)
+    }
+  }
+
+  function prevMonth() {
+    if (month === 1) {
+      setMonth(12)
+      setYear(year - 1)
+    } else {
+      setMonth(month - 1)
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">Orçamentos</h1>
+          <p className="text-muted-foreground">Defina metas de gastos por categoria</p>
+        </div>
+
+        <div className="flex items-center gap-4 glass p-1 rounded-2xl">
+          <button onClick={prevMonth} className="p-2 hover:bg-white/10 rounded-xl transition-colors">
+            <ChevronLeft size={20} />
+          </button>
+          <span className="font-bold min-w-[120px] text-center">
+            {new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1))}
+          </span>
+          <button onClick={nextMonth} className="p-2 hover:bg-white/10 rounded-xl transition-colors">
+            <ChevronRight size={20} />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Budget Form */}
+        <Card className="p-6 glass-card border-none h-fit">
+          <h2 className="text-xl font-bold mb-6">Definir Orçamento</h2>
+          <form action={async (fd) => {
+            await upsertBudget(fd)
+            fetchData()
+          }} className="space-y-6">
+            <input type="hidden" name="month" value={month} />
+            <input type="hidden" name="year" value={year} />
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-muted-foreground ml-1">Categoria</label>
+              <select 
+                name="category_id" 
+                className="w-full bg-secondary/50 border border-border rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground"
+                required
+              >
+                <option value="">Selecione...</option>
+                {categories.map(cat => (
+                  <option key={cat.id} value={cat.id}>{cat.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <Input 
+              name="amount_limit" 
+              label="Limite de Gasto" 
+              placeholder="0,00" 
+              type="number" 
+              step="0.01" 
+              required 
+            />
+
+            <Button type="submit" className="w-full">
+              <Target size={18} /> Salvar Meta
+            </Button>
+          </form>
+        </Card>
+
+        {/* Budgets List */}
+        <div className="lg:col-span-2 space-y-4">
+          {loading ? (
+            <div className="flex justify-center py-20">
+              <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : budgets.length === 0 ? (
+            <Card className="p-12 glass-card border-none flex flex-col items-center justify-center text-center">
+              <Target size={48} className="text-muted-foreground mb-4 opacity-20" />
+              <p className="text-muted-foreground">Nenhuma meta definida para este mês.</p>
+              <p className="text-sm text-muted-foreground/50">Use o formulário ao lado para começar.</p>
+            </Card>
+          ) : (
+            budgets.map((budget) => {
+              const isOver = budget.percent >= 100
+              const isWarning = budget.percent >= 80 && budget.percent < 100
+
+              return (
+                <Card key={budget.id} className="p-6 glass-card border-none">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div 
+                        className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
+                        style={{ backgroundColor: budget.categories?.color }}
+                      >
+                        <TrendingUp size={20} />
+                      </div>
+                      <div>
+                        <h3 className="font-bold">{budget.categories?.name}</h3>
+                        <p className="text-sm text-muted-foreground">
+                          {formatCurrency(budget.actual_spending)} de {formatCurrency(budget.amount_limit)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className={`text-lg font-bold ${isOver ? 'text-destructive' : isWarning ? 'text-orange-500' : 'text-accent'}`}>
+                        {Math.round(budget.percent)}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="h-3 w-full bg-white/5 rounded-full overflow-hidden">
+                    <motion.div 
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(budget.percent, 100)}%` }}
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        isOver ? 'bg-destructive' : isWarning ? 'bg-orange-500' : 'bg-primary'
+                      }`}
+                    />
+                  </div>
+
+                  {isOver && (
+                    <div className="mt-4 flex items-center gap-2 text-destructive text-sm font-medium">
+                      <AlertCircle size={14} /> Você ultrapassou o limite desta categoria!
+                    </div>
+                  )}
+                </Card>
+              )
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

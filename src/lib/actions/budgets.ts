@@ -1,0 +1,73 @@
+'use server'
+
+import { createClient } from '@/lib/supabase/server'
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+
+const budgetSchema = z.object({
+  category_id: z.string().uuid(),
+  amount_limit: z.coerce.number().positive(),
+  month: z.number().min(1).max(12),
+  year: z.number().min(2000),
+})
+
+export async function getBudgets(month: number, year: number) {
+  const supabase = await createClient()
+  
+  // Fetch budgets
+  const { data: budgets } = await supabase
+    .from('budgets')
+    .select(`
+      *,
+      categories (
+        name,
+        color
+      )
+    `)
+    .eq('month', month)
+    .eq('year', year)
+
+  // Fetch actual spending for these categories in the same period
+  const { data: expenses } = await supabase
+    .from('transactions')
+    .select('amount, category_id')
+    .eq('type', 'expense')
+    .gte('date', `${year}-${month.toString().padStart(2, '0')}-01`)
+    .lte('date', `${year}-${month.toString().padStart(2, '0')}-31`)
+
+  // Combine data
+  return budgets?.map(budget => {
+    const actual = expenses
+      ?.filter(e => e.category_id === budget.category_id)
+      .reduce((sum, e) => sum + Number(e.amount), 0) || 0
+    
+    return {
+      ...budget,
+      actual_spending: actual,
+      percent: (actual / budget.amount_limit) * 100
+    }
+  })
+}
+
+export async function upsertBudget(formData: FormData) {
+  const supabase = await createClient()
+  
+  const rawData = {
+    category_id: formData.get('category_id'),
+    amount_limit: formData.get('amount_limit'),
+    month: Number(formData.get('month')),
+    year: Number(formData.get('year')),
+  }
+
+  const validation = budgetSchema.safeParse(rawData)
+  if (!validation.success) return { error: validation.error.errors[0].message }
+
+  const { error } = await supabase
+    .from('budgets')
+    .upsert([validation.data], { onConflict: 'user_id, category_id, month, year' })
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/budgets')
+  return { success: true }
+}
