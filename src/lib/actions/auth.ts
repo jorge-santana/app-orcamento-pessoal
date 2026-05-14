@@ -34,7 +34,7 @@ export async function login(formData: FormData) {
   })
 
   if (error) {
-    return { error: 'Credenciais inválidas ou erro no servidor' }
+    return { error: error.message }
   }
 
   revalidatePath('/', 'layout')

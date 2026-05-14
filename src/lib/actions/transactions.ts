@@ -112,7 +112,13 @@ export async function createTransaction(formData: FormData) {
     return { error: validation.error.errors[0].message }
   }
 
-  const { error } = await supabase.from('transactions').insert([validation.data])
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Usuário não autenticado' }
+
+  const { error } = await supabase.from('transactions').insert([{
+    ...validation.data,
+    user_id: user.id
+  }])
   
   if (error) return { error: error.message }
 

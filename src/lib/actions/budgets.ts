@@ -62,9 +62,15 @@ export async function upsertBudget(formData: FormData) {
   const validation = budgetSchema.safeParse(rawData)
   if (!validation.success) return { error: validation.error.errors[0].message }
 
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Usuário não autenticado' }
+
   const { error } = await supabase
     .from('budgets')
-    .upsert([validation.data], { onConflict: 'user_id, category_id, month, year' })
+    .upsert([{
+      ...validation.data,
+      user_id: user.id
+    }], { onConflict: 'user_id, category_id, month, year' })
 
   if (error) return { error: error.message }
 
