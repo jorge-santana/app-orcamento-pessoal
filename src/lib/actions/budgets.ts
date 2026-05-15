@@ -3,6 +3,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import Decimal from 'decimal.js'
+import { calculateBudgetPercentage } from '@/lib/finance'
 
 const budgetSchema = z.object({
   category_id: z.string().uuid(),
@@ -27,7 +29,11 @@ export async function getBudgets(month: number, year: number) {
     .eq('month', month)
     .eq('year', year)
 
-  // Fetch actual spending for these categories in the same period
+
+
+
+
+// Fetch actual spending for these categories in the same period
   const { data: expenses } = await supabase
     .from('transactions')
     .select('amount, category_id')
@@ -39,12 +45,12 @@ export async function getBudgets(month: number, year: number) {
   return budgets?.map(budget => {
     const actual = expenses
       ?.filter(e => e.category_id === budget.category_id)
-      .reduce((sum, e) => sum + Number(e.amount), 0) || 0
+      .reduce((sum, e) => sum.plus(new Decimal(e.amount.toString())), new Decimal(0)) || new Decimal(0)
     
     return {
       ...budget,
-      actual_spending: actual,
-      percent: (actual / budget.amount_limit) * 100
+      actual_spending: actual.toNumber(),
+      percent: calculateBudgetPercentage(actual, budget.amount_limit)
     }
   })
 }

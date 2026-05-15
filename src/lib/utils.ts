@@ -1,8 +1,11 @@
-export function formatCurrency(value: number) {
+import Decimal from 'decimal.js'
+
+export function formatCurrency(value: number | Decimal) {
+  const numValue = value instanceof Decimal ? value.toNumber() : value
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(value)
+  }).format(numValue)
 }
 
 export function formatDate(date: string) {

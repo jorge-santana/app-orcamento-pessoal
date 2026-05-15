@@ -96,7 +96,7 @@ export default async function DashboardPage() {
                     </div>
                   </div>
                   <div className={`font-bold ${tx.type === 'income' ? 'text-accent' : 'text-white'}`}>
-                    {tx.type === 'income' ? '+' : '-'} {formatCurrency(tx.amount)}
+                    {tx.type === 'income' ? '+' : ''}{formatCurrency(tx.amount)}
                   </div>
                 </div>
               ))

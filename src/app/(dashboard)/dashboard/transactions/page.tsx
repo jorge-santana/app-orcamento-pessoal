@@ -168,7 +168,7 @@ export default function TransactionsPage() {
                       </span>
                     </td>
                     <td className={`px-6 py-4 text-right font-bold ${tx.type === 'income' ? 'text-accent' : 'text-foreground'}`}>
-                      {tx.type === 'income' ? '+' : '-'} {formatCurrency(tx.amount)}
+                      {tx.type === 'income' ? '+' : ''}{formatCurrency(tx.amount)}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <button className="text-muted-foreground hover:text-destructive transition-colors p-2 rounded-lg hover:bg-destructive/10">

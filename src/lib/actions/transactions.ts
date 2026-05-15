@@ -3,14 +3,25 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import Decimal from 'decimal.js'
+import { calculateBalance, calculateCategoryTotals } from '@/lib/finance'
 
 const transactionSchema = z.object({
-  amount: z.coerce.number().positive('O valor deve ser positivo'),
+  amount: z.coerce.number(),
   description: z.string().min(1, 'Descrição é obrigatória'),
   type: z.enum(['income', 'expense']),
   category_id: z.string().uuid('Selecione uma categoria'),
   date: z.string().min(1, 'Data é obrigatória'),
+}).refine((data) => {
+  if (data.type === 'income' && data.amount < 0) return false
+  if (data.type === 'expense' && data.amount > 0) return false
+  return true
+}, {
+  message: 'Receitas devem ser positivas e despesas devem ser negativas',
+  path: ['amount']
 })
+
+
 
 export async function getDashboardData() {
   const supabase = await createClient()
@@ -25,18 +36,17 @@ export async function getDashboardData() {
     .select('amount, type, date')
     .gte('date', new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString())
 
-  const totalIncome = transactions
-    ?.filter(t => t.type === 'income')
-    .reduce((sum, t) => sum + Number(t.amount), 0) || 0
+  const incomes = transactions?.filter(t => t.type === 'income').map(t => t.amount) || []
+  const expenses = transactions?.filter(t => t.type === 'expense').map(t => t.amount) || []
 
-  const totalExpense = transactions
-    ?.filter(t => t.type === 'expense')
-    .reduce((sum, t) => sum + Number(t.amount), 0) || 0
+  const balance = calculateBalance(incomes, expenses)
+  const totalIncome = incomes.reduce((sum, val) => sum.plus(new Decimal(val.toString())), new Decimal(0))
+  const totalExpense = expenses.reduce((sum, val) => sum.plus(new Decimal(val.toString())), new Decimal(0))
 
   return {
-    balance: totalIncome - totalExpense,
-    totalIncome,
-    totalExpense,
+    balance: balance.toNumber(),
+    totalIncome: totalIncome.toNumber(),
+    totalExpense: totalExpense.toNumber(),
     recentTransactions: await getRecentTransactions(),
   }
 }
@@ -84,16 +94,21 @@ export async function getSpendingByCategory() {
     .eq('type', 'expense')
     .gte('date', new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString())
 
-  const grouped = transactions?.reduce((acc: any, tx: any) => {
-    const name = tx.categories.name
-    if (!acc[name]) {
-      acc[name] = { name, value: 0, color: tx.categories.color }
-    }
-    acc[name].value += Number(tx.amount)
-    return acc
-  }, {})
+  const formattedTransactions = transactions?.map(tx => ({
+    amount: tx.amount,
+    category: tx.categories.name
+  })) || []
 
-  return Object.values(grouped || {})
+  const totals = calculateCategoryTotals(formattedTransactions)
+
+  return Object.keys(totals).map(name => {
+    const tx = transactions?.find(t => t.categories.name === name)
+    return {
+      name,
+      value: totals[name].toNumber(),
+      color: tx?.categories.color
+    }
+  })
 }
 
 export async function createTransaction(formData: FormData) {
