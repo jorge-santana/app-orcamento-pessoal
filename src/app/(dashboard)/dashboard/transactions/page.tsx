@@ -1,12 +1,13 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { getCategories, createTransaction, getRecentTransactions } from '@/lib/actions/transactions'
+import { getCategories, createTransaction, getRecentTransactions, deleteTransaction } from '@/lib/actions/transactions'
 import { Input, Button } from '@/components/ui/base'
 import { Card } from '@/components/ui/card'
 import { Plus, Search, Filter, Trash2, Calendar } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { DeleteConfirmationDialog } from '@/components/ui/DeleteConfirmationDialog'
 
 export default function TransactionsPage() {
   const [categories, setCategories] = useState<any[]>([])
@@ -14,6 +15,10 @@ export default function TransactionsPage() {
   const [showForm, setShowForm] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  
+  // Delete state
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     fetchData()
@@ -40,6 +45,19 @@ export default function TransactionsPage() {
       fetchData()
       setLoading(false)
     }
+  }
+
+  async function handleDelete() {
+    if (!deleteId) return
+    setIsDeleting(true)
+    const result = await deleteTransaction(deleteId)
+    if (result?.error) {
+      setError(result.error)
+    } else {
+      setDeleteId(null)
+      fetchData()
+    }
+    setIsDeleting(false)
   }
 
   return (
@@ -171,7 +189,10 @@ export default function TransactionsPage() {
                       {tx.type === 'income' ? '+' : ''}{formatCurrency(tx.amount)}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <button className="text-muted-foreground hover:text-destructive transition-colors p-2 rounded-lg hover:bg-destructive/10">
+                      <button 
+                        onClick={() => setDeleteId(tx.id)}
+                        className="text-muted-foreground hover:text-destructive transition-colors p-2 rounded-lg hover:bg-destructive/10"
+                      >
                         <Trash2 size={18} />
                       </button>
                     </td>
@@ -182,6 +203,15 @@ export default function TransactionsPage() {
           </table>
         </div>
       </Card>
+
+      <DeleteConfirmationDialog 
+        isOpen={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDelete}
+        title="Excluir Transação"
+        description="Esta ação marcará a transação como excluída."
+        isLoading={isDeleting}
+      />
     </div>
   )
 }

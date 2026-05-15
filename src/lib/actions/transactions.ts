@@ -13,11 +13,12 @@ const transactionSchema = z.object({
   category_id: z.string().uuid('Selecione uma categoria'),
   date: z.string().min(1, 'Data é obrigatória'),
 }).refine((data) => {
-  if (data.type === 'income' && data.amount < 0) return false
-  if (data.type === 'expense' && data.amount > 0) return false
+  const val = new Decimal(data.amount.toString())
+  if (data.type === 'income') return val.isPositive() || val.isZero()
+  if (data.type === 'expense') return val.isNegative() || val.isZero()
   return true
 }, {
-  message: 'Receitas devem ser positivas e despesas devem ser negativas',
+  message: 'Receitas devem ser positivas (ou zero) e despesas devem ser negativas (ou zero)',
   path: ['amount']
 })
 
@@ -124,7 +125,7 @@ export async function createTransaction(formData: FormData) {
 
   const validation = transactionSchema.safeParse(rawData)
   if (!validation.success) {
-    return { error: validation.error.errors[0].message }
+    return { error: validation.error.issues[0]?.message || 'Erro de validação' }
   }
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -138,5 +139,25 @@ export async function createTransaction(formData: FormData) {
   if (error) return { error: error.message }
 
   revalidatePath('/dashboard')
+  return { success: true }
+}
+
+export async function deleteTransaction(id: string) {
+  const supabase = await createClient()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Usuário não autenticado' }
+
+  // Soft Delete: Apenas atualiza o campo deleted_at
+  const { error } = await supabase
+    .from('transactions')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', user.id) // Segurança extra além do RLS
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/transactions')
   return { success: true }
 }

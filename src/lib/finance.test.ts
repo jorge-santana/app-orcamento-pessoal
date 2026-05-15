@@ -58,4 +58,28 @@ describe('Finance Utilities', () => {
       expect(formatted).toContain('R$')
     })
   })
+
+  describe('validateTransactionAmount', () => {
+    const { validateTransactionAmount } = require('./finance')
+    
+    it('should accept positive income', () => {
+      expect(validateTransactionAmount(100, 'income')).toBe(true)
+      expect(validateTransactionAmount('50.5', 'income')).toBe(true)
+      expect(validateTransactionAmount(0, 'income')).toBe(true)
+    })
+
+    it('should reject negative income', () => {
+      expect(validateTransactionAmount(-100, 'income')).toBe(false)
+    })
+
+    it('should accept negative expense', () => {
+      expect(validateTransactionAmount(-100, 'expense')).toBe(true)
+      expect(validateTransactionAmount('-50.5', 'expense')).toBe(true)
+      expect(validateTransactionAmount(0, 'expense')).toBe(true)
+    })
+
+    it('should reject positive expense', () => {
+      expect(validateTransactionAmount(100, 'expense')).toBe(false)
+    })
+  })
 })

@@ -66,7 +66,7 @@ export async function upsertBudget(formData: FormData) {
   }
 
   const validation = budgetSchema.safeParse(rawData)
-  if (!validation.success) return { error: validation.error.errors[0].message }
+  if (!validation.success) return { error: validation.error.issues[0]?.message || 'Erro de validação' }
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Usuário não autenticado' }
@@ -77,6 +77,25 @@ export async function upsertBudget(formData: FormData) {
       ...validation.data,
       user_id: user.id
     }], { onConflict: 'user_id, category_id, month, year' })
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/budgets')
+  return { success: true }
+}
+
+export async function deleteBudget(id: string) {
+  const supabase = await createClient()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Usuário não autenticado' }
+
+  // Soft Delete: Apenas atualiza o campo deleted_at
+  const { error } = await supabase
+    .from('budgets')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', user.id)
 
   if (error) return { error: error.message }
 
