@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { AlertTriangle, Trash2, X, CheckCircle2 } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { AlertTriangle, X } from 'lucide-react'
 import { Button } from './base'
 import { Card } from './card'
 
@@ -19,7 +19,6 @@ export function DeleteConfirmationDialog({
   isOpen,
   onClose,
   onConfirm,
-  title,
   description,
   isLoading
 }: DeleteConfirmationDialogProps) {

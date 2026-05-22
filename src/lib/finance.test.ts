@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calculateBalance, calculateCategoryTotals, calculateBudgetPercentage } from './finance'
+import { calculateBalance, calculateCategoryTotals, calculateBudgetPercentage, validateTransactionAmount } from './finance'
 import { formatCurrency } from './utils'
 import Decimal from 'decimal.js'
 
@@ -60,8 +60,6 @@ describe('Finance Utilities', () => {
   })
 
   describe('validateTransactionAmount', () => {
-    const { validateTransactionAmount } = require('./finance')
-    
     it('should accept positive income', () => {
       expect(validateTransactionAmount(100, 'income')).toBe(true)
       expect(validateTransactionAmount('50.5', 'income')).toBe(true)

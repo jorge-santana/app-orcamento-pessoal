@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { getCategories, createTransaction, getRecentTransactions, deleteTransaction } from '@/lib/actions/transactions'
 import { Input, Button } from '@/components/ui/base'
 import { Card } from '@/components/ui/card'
@@ -9,9 +9,35 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { DeleteConfirmationDialog } from '@/components/ui/DeleteConfirmationDialog'
 
+interface Category {
+  id: string
+  name: string
+  color: string
+  icon: string
+  type: 'income' | 'expense'
+}
+
+interface Transaction {
+  id: string
+  description: string
+  amount: number
+  type: 'income' | 'expense'
+  category_id: string
+  date: string
+  categories: {
+    name: string
+    color: string
+    icon: string
+  } | null | {
+    name: string
+    color: string
+    icon: string
+  }[]
+}
+
 export default function TransactionsPage() {
-  const [categories, setCategories] = useState<any[]>([])
-  const [transactions, setTransactions] = useState<any[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [transactions, setTransactions] = useState<Transaction[]>([])
   const [showForm, setShowForm] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -20,18 +46,19 @@ export default function TransactionsPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  useEffect(() => {
-    fetchData()
-  }, [])
-
-  async function fetchData() {
+  const fetchData = useCallback(async () => {
     const [cats, txs] = await Promise.all([
       getCategories(),
       getRecentTransactions()
     ])
-    setCategories(cats || [])
-    setTransactions(txs || [])
-  }
+    setCategories((cats as Category[]) || [])
+    setTransactions((txs as unknown as Transaction[]) || [])
+  }, [])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchData()
+  }, [fetchData])
 
   async function handleSubmit(formData: FormData) {
     setLoading(true)
@@ -173,31 +200,38 @@ export default function TransactionsPage() {
                   </td>
                 </tr>
               ) : (
-                transactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-white/5 transition-colors group">
-                    <td className="px-6 py-4 text-sm">{formatDate(tx.date)}</td>
-                    <td className="px-6 py-4 font-medium">{tx.description}</td>
-                    <td className="px-6 py-4">
-                      <span 
-                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                        style={{ backgroundColor: `${tx.categories?.color}20`, color: tx.categories?.color }}
-                      >
-                        {tx.categories?.name}
-                      </span>
-                    </td>
-                    <td className={`px-6 py-4 text-right font-bold ${tx.type === 'income' ? 'text-accent' : 'text-foreground'}`}>
-                      {tx.type === 'income' ? '+' : ''}{formatCurrency(tx.amount)}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button 
-                        onClick={() => setDeleteId(tx.id)}
-                        className="text-muted-foreground hover:text-destructive transition-colors p-2 rounded-lg hover:bg-destructive/10"
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                transactions.map((tx) => {
+                  const category = Array.isArray(tx.categories) ? tx.categories[0] : tx.categories
+                  return (
+                    <tr key={tx.id} className="hover:bg-white/5 transition-colors group">
+                      <td className="px-6 py-4 text-sm">{formatDate(tx.date)}</td>
+                      <td className="px-6 py-4 font-medium">{tx.description}</td>
+                      <td className="px-6 py-4">
+                        {category ? (
+                          <span 
+                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+                            style={{ backgroundColor: `${category.color}20`, color: category.color }}
+                          >
+                            {category.name}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">Sem categoria</span>
+                        )}
+                      </td>
+                      <td className={`px-6 py-4 text-right font-bold ${tx.type === 'income' ? 'text-accent' : 'text-foreground'}`}>
+                        {tx.type === 'income' ? '+' : ''}{formatCurrency(tx.amount)}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <button 
+                          onClick={() => setDeleteId(tx.id)}
+                          className="text-muted-foreground hover:text-destructive transition-colors p-2 rounded-lg hover:bg-destructive/10"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })
               )}
             </tbody>
           </table>

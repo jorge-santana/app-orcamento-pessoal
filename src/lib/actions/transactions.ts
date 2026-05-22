@@ -95,19 +95,26 @@ export async function getSpendingByCategory() {
     .eq('type', 'expense')
     .gte('date', new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString())
 
-  const formattedTransactions = transactions?.map(tx => ({
-    amount: tx.amount,
-    category: tx.categories.name
-  })) || []
+  const formattedTransactions = transactions?.map(tx => {
+    const category = Array.isArray(tx.categories) ? tx.categories[0] : tx.categories
+    return {
+      amount: tx.amount,
+      category: category?.name || 'Sem categoria'
+    }
+  }) || []
 
   const totals = calculateCategoryTotals(formattedTransactions)
 
   return Object.keys(totals).map(name => {
-    const tx = transactions?.find(t => t.categories.name === name)
+    const tx = transactions?.find(t => {
+      const category = Array.isArray(t.categories) ? t.categories[0] : t.categories
+      return category?.name === name
+    })
+    const category = tx ? (Array.isArray(tx.categories) ? tx.categories[0] : tx.categories) : null
     return {
       name,
       value: totals[name].toNumber(),
-      color: tx?.categories.color
+      color: category?.color
     }
   })
 }

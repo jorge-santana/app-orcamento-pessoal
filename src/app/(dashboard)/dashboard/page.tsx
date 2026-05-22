@@ -117,7 +117,3 @@ export default async function DashboardPage() {
 function Receipt({ size, className }: { size?: number, className?: string }) {
   return <TrendingUp size={size} className={className} />
 }
-
-function PieChart({ size, className }: { size?: number, className?: string }) {
-  return <TrendingDown size={size} className={className} />
-}

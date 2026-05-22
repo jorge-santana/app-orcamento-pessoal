@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { getBudgets, upsertBudget } from '@/lib/actions/budgets'
 import { getCategories } from '@/lib/actions/transactions'
 import { Card } from '@/components/ui/card'
@@ -9,26 +9,57 @@ import { Target, AlertCircle, TrendingUp, ChevronLeft, ChevronRight } from 'luci
 import { formatCurrency } from '@/lib/utils'
 import { motion } from 'framer-motion'
 
+interface BudgetCategory {
+  name: string
+  color: string
+}
+
+interface Budget {
+  id: string
+  category_id: string
+  amount_limit: number
+  month: number
+  year: number
+  created_at: string
+  categories: BudgetCategory | null | BudgetCategory[]
+  actual_spending: number
+  percent: number
+}
+
+interface Category {
+  id: string
+  name: string
+  color: string
+  icon: string
+  type: 'income' | 'expense'
+}
+
 export default function BudgetsPage() {
-  const [budgets, setBudgets] = useState<any[]>([])
-  const [categories, setCategories] = useState<any[]>([])
+  const [budgets, setBudgets] = useState<Budget[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [month, setMonth] = useState(new Date().getMonth() + 1)
   const [year, setYear] = useState(new Date().getFullYear())
   const [loading, setLoading] = useState(false)
 
-  useEffect(() => {
-    fetchData()
-  }, [month, year])
-
-  async function fetchData() {
+  const fetchData = useCallback(async () => {
     setLoading(true)
     const [b, c] = await Promise.all([
       getBudgets(month, year),
       getCategories()
     ])
-    setBudgets(b || [])
-    setCategories(c?.filter(cat => cat.type === 'expense') || [])
+    setBudgets((b as Budget[]) || [])
+    setCategories((c?.filter(cat => cat.type === 'expense') as Category[]) || [])
     setLoading(false)
+  }, [month, year])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchData()
+  }, [fetchData])
+
+  async function handleUpsertBudget(fd: FormData) {
+    await upsertBudget(fd)
+    fetchData()
   }
 
   function nextMonth() {
@@ -74,10 +105,7 @@ export default function BudgetsPage() {
         {/* Budget Form */}
         <Card className="p-6 glass-card border-none h-fit">
           <h2 className="text-xl font-bold mb-6">Definir Orçamento</h2>
-          <form action={async (fd) => {
-            await upsertBudget(fd)
-            fetchData()
-          }} className="space-y-6">
+          <form action={handleUpsertBudget} className="space-y-6">
             <input type="hidden" name="month" value={month} />
             <input type="hidden" name="year" value={year} />
             
@@ -126,6 +154,7 @@ export default function BudgetsPage() {
             budgets.map((budget) => {
               const isOver = budget.percent >= 100
               const isWarning = budget.percent >= 80 && budget.percent < 100
+              const category = Array.isArray(budget.categories) ? budget.categories[0] : budget.categories
 
               return (
                 <Card key={budget.id} className="p-6 glass-card border-none">
@@ -133,12 +162,12 @@ export default function BudgetsPage() {
                     <div className="flex items-center gap-3">
                       <div 
                         className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
-                        style={{ backgroundColor: budget.categories?.color }}
+                        style={{ backgroundColor: category?.color }}
                       >
                         <TrendingUp size={20} />
                       </div>
                       <div>
-                        <h3 className="font-bold">{budget.categories?.name}</h3>
+                        <h3 className="font-bold">{category?.name}</h3>
                         <p className="text-sm text-muted-foreground">
                           {formatCurrency(budget.actual_spending)} de {formatCurrency(budget.amount_limit)}
                         </p>

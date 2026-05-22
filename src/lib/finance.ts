@@ -5,8 +5,8 @@ import Decimal from 'decimal.js'
  * Garante precisão decimal para evitar erros de ponto flutuante.
  */
 export function calculateBalance(incomes: (number | string | Decimal)[], expenses: (number | string | Decimal)[]) {
-  const totalIncome = incomes.reduce((sum, val) => sum.plus(new Decimal(val.toString())), new Decimal(0))
-  const totalExpense = expenses.reduce((sum, val) => sum.plus(new Decimal(val.toString())), new Decimal(0))
+  const totalIncome = incomes.reduce<Decimal>((sum, val) => sum.plus(new Decimal(val.toString())), new Decimal(0))
+  const totalExpense = expenses.reduce<Decimal>((sum, val) => sum.plus(new Decimal(val.toString())), new Decimal(0))
   return totalIncome.plus(totalExpense)
 }
 

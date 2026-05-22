@@ -2,8 +2,14 @@
 
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts'
 
+interface CategoryChartItem {
+  name: string
+  value: number
+  color: string
+}
+
 interface CategoryChartProps {
-  data: any[]
+  data: CategoryChartItem[]
 }
 
 export function CategoryChart({ data }: CategoryChartProps) {
