@@ -9,12 +9,12 @@ import { formatCurrency } from '@/lib/utils'
 import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 
-interface BudgetCategory {
+export interface BudgetCategory {
   name: string
   color: string
 }
 
-interface Budget {
+export interface Budget {
   id: string
   category_id: string
   amount_limit: number
@@ -26,7 +26,7 @@ interface Budget {
   percent: number
 }
 
-interface Category {
+export interface Category {
   id: string
   name: string
   color: string

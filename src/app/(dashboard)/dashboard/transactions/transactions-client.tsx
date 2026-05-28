@@ -1,16 +1,16 @@
 'use client'
 
-import { useState, useTransition, Activity } from 'react'
+import { useState, useTransition } from 'react'
 import { createTransaction, deleteTransaction } from '@/lib/actions/transactions'
 import { Input, Button } from '@/components/ui/base'
 import { Card } from '@/components/ui/card'
-import { Plus, Search, Filter, Trash2, Calendar, TrendingUp } from 'lucide-react'
+import { Plus, Search, Trash2, Calendar } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { DeleteConfirmationDialog } from '@/components/ui/DeleteConfirmationDialog'
 import { useRouter } from 'next/navigation'
 
-interface Category {
+export interface Category {
   id: string
   name: string
   color: string
@@ -18,7 +18,7 @@ interface Category {
   type: 'income' | 'expense'
 }
 
-interface Transaction {
+export interface Transaction {
   id: string
   description: string
   amount: number

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calculateBalance, calculateCategoryTotals, calculateBudgetPercentage, validateTransactionAmount } from './finance'
+import { calculateBalance, calculateCategoryTotals, calculateBudgetPercentage, validateTransactionAmount, normalizeTransactionAmount } from './finance'
 import { formatCurrency } from './utils'
 import Decimal from 'decimal.js'
 
@@ -78,6 +78,27 @@ describe('Finance Utilities', () => {
 
     it('should reject positive expense', () => {
       expect(validateTransactionAmount(100, 'expense')).toBe(false)
+    })
+  })
+
+  describe('normalizeTransactionAmount', () => {
+    it('should keep income amount positive', () => {
+      expect(normalizeTransactionAmount(100, 'income').toNumber()).toBe(100)
+      expect(normalizeTransactionAmount('50.5', 'income').toNumber()).toBe(50.5)
+      expect(normalizeTransactionAmount(0, 'income').toNumber()).toBe(0)
+    })
+
+    it('should convert positive expense to negative', () => {
+      expect(normalizeTransactionAmount(100, 'expense').toNumber()).toBe(-100)
+      expect(normalizeTransactionAmount('50.5', 'expense').toNumber()).toBe(-50.5)
+    })
+
+    it('should keep negative expense negative', () => {
+      expect(normalizeTransactionAmount(-100, 'expense').toNumber()).toBe(-100)
+    })
+
+    it('should handle zero expense', () => {
+      expect(normalizeTransactionAmount(0, 'expense').toNumber()).toBe(0)
     })
   })
 })

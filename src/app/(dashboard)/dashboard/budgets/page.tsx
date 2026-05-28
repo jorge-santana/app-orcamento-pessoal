@@ -1,6 +1,6 @@
 import { getBudgets } from '@/lib/actions/budgets'
 import { getCategories } from '@/lib/actions/transactions'
-import BudgetsClient from './budgets-client'
+import BudgetsClient, { Budget, Category } from './budgets-client'
 
 interface PageProps {
   searchParams: Promise<{ month?: string; year?: string }>
@@ -20,8 +20,8 @@ export default async function BudgetsPage({ searchParams }: PageProps) {
 
   return (
     <BudgetsClient 
-      initialBudgets={(budgets as any) || []} 
-      categories={(expenseCategories as any) || []} 
+      initialBudgets={(budgets as unknown as Budget[]) || []} 
+      categories={(expenseCategories as unknown as Category[]) || []} 
       currentMonth={month} 
       currentYear={year} 
     />

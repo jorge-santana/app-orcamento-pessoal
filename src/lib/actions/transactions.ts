@@ -4,22 +4,14 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import Decimal from 'decimal.js'
-import { calculateBalance, calculateCategoryTotals } from '@/lib/finance'
+import { calculateBalance, calculateCategoryTotals, normalizeTransactionAmount } from '@/lib/finance'
 
 const transactionSchema = z.object({
-  amount: z.coerce.number(),
+  amount: z.coerce.number().min(0, 'O valor deve ser maior ou igual a zero'),
   description: z.string().min(1, 'Descrição é obrigatória'),
   type: z.enum(['income', 'expense']),
   category_id: z.string().uuid('Selecione uma categoria'),
   date: z.string().min(1, 'Data é obrigatória'),
-}).refine((data) => {
-  const val = new Decimal(data.amount.toString())
-  if (data.type === 'income') return val.isPositive() || val.isZero()
-  if (data.type === 'expense') return val.isNegative() || val.isZero()
-  return true
-}, {
-  message: 'Receitas devem ser positivas (ou zero) e despesas devem ser negativas (ou zero)',
-  path: ['amount']
 })
 
 
@@ -138,8 +130,12 @@ export async function createTransaction(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Usuário não autenticado' }
 
+  // Normaliza o valor para salvar com o sinal correto no banco de dados (despesas negativas)
+  const normalizedAmount = normalizeTransactionAmount(validation.data.amount, validation.data.type)
+
   const { error } = await supabase.from('transactions').insert([{
     ...validation.data,
+    amount: normalizedAmount.toNumber(),
     user_id: user.id
   }])
   

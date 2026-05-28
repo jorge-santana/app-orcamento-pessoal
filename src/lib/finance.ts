@@ -45,3 +45,23 @@ export function validateTransactionAmount(amount: number | string | Decimal, typ
   if (type === 'expense') return val.isNegative() || val.isZero()
   return false
 }
+
+/**
+ * Normaliza o valor de uma transação de acordo com o seu tipo para fins de persistência.
+ * Para despesas (expense), garante que o valor seja negativo.
+ * Para receitas (income), garante que o valor seja positivo.
+ */
+export function normalizeTransactionAmount(amount: number | string | Decimal, type: 'income' | 'expense'): Decimal {
+  let val = new Decimal(amount.toString())
+  if (type === 'expense') {
+    if (val.isPositive() && !val.isZero()) {
+      val = val.negated()
+    }
+  } else if (type === 'income') {
+    if (val.isNegative() && !val.isZero()) {
+      val = val.negated()
+    }
+  }
+  return val
+}
+
